@@ -19,8 +19,8 @@ An automated accounting pipeline that extracts structured GST invoice data from 
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/](https://github.com/)<igayaan00>/ai-invoice-to-tallyprime.git
-   cd ai-invoice-to-tallyprime
+   git clone https://github.com/igayaan00/AI-INVOICE-TO-TALLYPRIME.git
+cd AI-INVOICE-TO-TALLYPRIME
    ```
 
 2. **Install dependencies:**
