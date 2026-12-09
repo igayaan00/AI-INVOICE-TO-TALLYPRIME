@@ -4,3 +4,5 @@ requests
 pillow
 pydantic
 python-dotenv
+pymongo
+dnspython
