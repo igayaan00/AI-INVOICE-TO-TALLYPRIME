@@ -45,12 +45,22 @@ st.markdown(
         color: var(--text-primary) !important;
     }
 
-    #MainMenu, footer, .stDeployButton, [data-testid="stToolbar"] {
+    /* Hide Streamlit branding while keeping sidebar toggle visible */
+    #MainMenu, footer, .stDeployButton {
         visibility: hidden !important;
         display: none !important;
     }
     header[data-testid="stHeader"] {
         background: transparent !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] {
+        visibility: visible !important;
+        display: flex !important;
+        color: #0f172a !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] svg {
+        fill: #0f172a !important;
+        color: #0f172a !important;
     }
 
     .block-container {
@@ -147,7 +157,7 @@ st.markdown(
         transform: translateY(-1px);
     }
 
-    /* Primary Indigo Buttons (All Streamlit versions) */
+    /* Primary Indigo Buttons */
     button[data-testid="stBaseButton-primary"],
     button[data-testid="stBaseButton-primaryFormSubmit"],
     button[kind="primary"] {
