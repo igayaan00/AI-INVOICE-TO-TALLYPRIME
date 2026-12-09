@@ -1,5 +1,7 @@
 import os
 import json
+import secrets
+import string
 from datetime import datetime, timezone
 import streamlit as st
 from dotenv import load_dotenv
@@ -33,11 +35,8 @@ st.markdown(
         --text-secondary: #475569;
         --text-muted: #64748b;
         --brand-primary: #4f46e5;
-        --brand-hover: #4338ca;
-        --brand-soft: #eef2ff;
     }
 
-    /* Force Light Canvas & Typography */
     html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
         background-color: var(--bg-canvas) !important;
@@ -47,7 +46,6 @@ st.markdown(
         color: var(--text-primary) !important;
     }
 
-    /* Hide default Streamlit chrome */
     #MainMenu, footer, .stDeployButton, [data-testid="stToolbar"] {
         visibility: hidden !important;
         display: none !important;
@@ -56,14 +54,12 @@ st.markdown(
         background: transparent !important;
     }
 
-    /* Container Spacing */
     .block-container {
-        max-width: 740px;
+        max-width: 760px;
         padding-top: 2.5rem;
         padding-bottom: 4rem;
     }
 
-    /* Micro-Animations */
     @keyframes fadeSlideUp {
         from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: translateY(0); }
@@ -75,7 +71,6 @@ st.markdown(
         100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
     }
 
-    /* Sidebar Styling */
     section[data-testid="stSidebar"] {
         background-color: #ffffff !important;
         border-right: 1px solid var(--border-subtle) !important;
@@ -84,7 +79,6 @@ st.markdown(
         color: var(--text-primary);
     }
 
-    /* Header Pill & Typography */
     .app-pill {
         display: inline-flex;
         align-items: center;
@@ -115,7 +109,6 @@ st.markdown(
         line-height: 1.55;
     }
 
-    /* File Uploader Card */
     [data-testid="stFileUploader"] section {
         background-color: var(--bg-surface) !important;
         border: 1.5px dashed #cbd5e1 !important;
@@ -135,13 +128,12 @@ st.markdown(
         color: var(--text-secondary) !important;
     }
 
-    /* Buttons */
     .stButton > button, .stFormSubmitButton > button {
         border-radius: 9px !important;
         font-weight: 600 !important;
-        font-size: 0.88rem !important;
+        font-size: 0.85rem !important;
         letter-spacing: -0.01em;
-        padding: 0.55rem 1.15rem !important;
+        padding: 0.5rem 1rem !important;
         border: 1px solid var(--border-subtle) !important;
         background-color: var(--bg-surface) !important;
         color: var(--text-primary) !important;
@@ -164,7 +156,6 @@ st.markdown(
         box-shadow: 0 6px 16px rgba(79, 70, 229, 0.3) !important;
     }
 
-    /* Review Form Card */
     [data-testid="stForm"] {
         background-color: var(--bg-surface) !important;
         border: 1px solid var(--border-subtle) !important;
@@ -178,20 +169,19 @@ st.markdown(
         font-weight: 500 !important;
         font-size: 0.82rem !important;
     }
-    input[type="text"], input[type="number"] {
+    input[type="text"], input[type="number"], input[type="password"] {
         background-color: #f8fafc !important;
         border: 1px solid var(--border-subtle) !important;
         border-radius: 8px !important;
         color: var(--text-primary) !important;
         font-size: 0.88rem !important;
     }
-    input[type="text"]:focus, input[type="number"]:focus {
+    input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus {
         background-color: #ffffff !important;
         border-color: #6366f1 !important;
         box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
     }
 
-    /* Activity Feed Rows */
     .section-label {
         font-size: 0.76rem;
         font-weight: 700;
@@ -242,7 +232,6 @@ st.markdown(
         font-variant-numeric: tabular-nums;
     }
 
-    /* Status Badges */
     .badge {
         display: inline-flex;
         align-items: center;
@@ -262,6 +251,11 @@ st.markdown(
         color: #d97706;
         border: 1px solid #fde68a;
     }
+    .badge-inactive {
+        background-color: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+    }
     .dot-live {
         width: 6px;
         height: 6px;
@@ -272,7 +266,6 @@ st.markdown(
         animation: pulseRing 1.8s infinite;
     }
 
-    /* Sidebar Workspace Card */
     .ws-card {
         background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
         border: 1px solid var(--border-subtle);
@@ -295,6 +288,26 @@ st.markdown(
         color: var(--text-primary);
         margin-top: 0.3rem;
     }
+    .stat-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 11px;
+        padding: 0.9rem 1rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+    }
+    .stat-val {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
+    }
+    .stat-lbl {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -310,6 +323,7 @@ def get_db():
 
 db = get_db()
 genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+ADMIN_SECRET = os.getenv("ADMIN_PASSWORD", "admin123")
 
 
 class InvoiceData(BaseModel):
@@ -321,6 +335,12 @@ class InvoiceData(BaseModel):
     sgst: float
     round_off: float
     grand_total: float
+
+
+def generate_key(prefix: str = "TLY") -> str:
+    chars = string.ascii_uppercase + string.digits
+    code = "".join(secrets.choice(chars) for _ in range(6))
+    return f"{prefix}-{code}"
 
 
 def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
@@ -350,7 +370,7 @@ def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     return json.loads(response.text)
 
 
-# --- Sidebar: Workspace Authentication ---
+# --- Sidebar: Workspace Authentication & Admin Access ---
 with st.sidebar:
     st.markdown('<div class="section-label">Workspace Access</div>', unsafe_allow_html=True)
     license_key = st.text_input(
@@ -386,8 +406,112 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
 
+    st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
+    with st.expander("Admin Console"):
+        admin_pass = st.text_input(
+            "Master Password",
+            type="password",
+            placeholder="Enter admin password",
+            label_visibility="collapsed",
+        )
+        is_admin = admin_pass == ADMIN_SECRET
+        if admin_pass and not is_admin:
+            st.caption("Incorrect password.")
+        elif is_admin:
+            st.caption("Admin mode active.")
 
-# --- Main Header ---
+
+# ==============================================================================
+# ADMIN CONSOLE VIEW (When Master Password is Entered)
+# ==============================================================================
+if is_admin:
+    st.markdown('<div class="app-pill">Master Control</div>', unsafe_allow_html=True)
+    st.markdown('<h1 class="app-title">License & Tenant Management</h1>', unsafe_allow_html=True)
+    st.markdown(
+        '<p class="app-subtitle">Provision new client workspaces, monitor voucher volume, or suspend access in real time.</p>',
+        unsafe_allow_html=True,
+    )
+
+    all_clients = list(db["clients"].find().sort("_id", -1))
+    total_vouchers = db["invoices"].count_documents({})
+    active_count = sum(1 for c in all_clients if c.get("status") == "active")
+
+    s1, s2, s3 = st.columns(3)
+    s1.markdown(
+        f'<div class="stat-card"><div class="stat-lbl">Total Clients</div><div class="stat-val">{len(all_clients)}</div></div>',
+        unsafe_allow_html=True,
+    )
+    s2.markdown(
+        f'<div class="stat-card"><div class="stat-lbl">Active Licenses</div><div class="stat-val" style="color:#059669;">{active_count}</div></div>',
+        unsafe_allow_html=True,
+    )
+    s3.markdown(
+        f'<div class="stat-card"><div class="stat-lbl">Vouchers Processed</div><div class="stat-val" style="color:#4f46e5;">{total_vouchers}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown('<div class="section-label" style="margin-top:1.75rem;">Provision New License</div>', unsafe_allow_html=True)
+    with st.form("create_client_form", clear_on_submit=True):
+        c_col1, c_col2 = st.columns([2, 1])
+        new_client_name = c_col1.text_input("Business / Client Name", placeholder="e.g. Sharma Hardware Pvt Ltd")
+        new_license_key = c_col2.text_input("License Key", value=generate_key())
+        create_btn = st.form_submit_button("Create Active License", type="primary", use_container_width=True)
+
+        if create_btn:
+            clean_name = new_client_name.strip()
+            clean_key = new_license_key.strip().upper()
+            if not clean_name or not clean_key:
+                st.error("Both Business Name and License Key are required.")
+            elif db["clients"].find_one({"license_key": clean_key}):
+                st.error(f"License key '{clean_key}' already exists.")
+            else:
+                db["clients"].insert_one(
+                    {
+                        "license_key": clean_key,
+                        "client_name": clean_name,
+                        "status": "active",
+                        "created_at": datetime.now(timezone.utc),
+                    }
+                )
+                st.success(f"Provisioned {clean_name} ({clean_key})")
+                st.rerun()
+
+    st.markdown('<div class="section-label" style="margin-top:1.75rem;">Registered Workspaces</div>', unsafe_allow_html=True)
+    for c in all_clients:
+        ckey = c.get("license_key", "")
+        cname = c.get("client_name", "Unnamed")
+        cstatus = c.get("status", "inactive")
+        bill_count = db["invoices"].count_documents({"license_key": ckey})
+        is_act = cstatus == "active"
+
+        badge_cls = "badge-synced" if is_act else "badge-inactive"
+        badge_lbl = "Active" if is_act else "Suspended"
+
+        row_col, act_col = st.columns([4, 1])
+        row_col.markdown(
+            f"""
+            <div class="tx-row" style="margin-bottom:0.4rem;">
+                <div>
+                    <div class="tx-supplier">{cname}</div>
+                    <div class="tx-meta">KEY: {ckey} · {bill_count} vouchers</div>
+                </div>
+                <span class="badge {badge_cls}"><span class="dot-live"></span>{badge_lbl}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        btn_label = "Suspend" if is_act else "Activate"
+        if act_col.button(btn_label, key=f"toggle_{ckey}", use_container_width=True):
+            new_status = "inactive" if is_act else "active"
+            db["clients"].update_one({"_id": c["_id"]}, {"$set": {"status": new_status}})
+            st.rerun()
+
+    st.stop()
+
+
+# ==============================================================================
+# CLIENT WORKSPACE VIEW (Standard Invoice Ingestion)
+# ==============================================================================
 st.markdown('<div class="app-pill">TallyPrime Cloud Bridge</div>', unsafe_allow_html=True)
 st.markdown('<h1 class="app-title">Purchase Voucher Ingestion</h1>', unsafe_allow_html=True)
 st.markdown(
@@ -398,8 +522,6 @@ st.markdown(
 if not client_doc:
     st.stop()
 
-
-# --- Upload & Parse Section ---
 uploaded_file = st.file_uploader(
     "Upload Invoice (PDF, PNG, JPG)",
     type=["pdf", "jpg", "jpeg", "png"],
@@ -416,8 +538,6 @@ if uploaded_file:
             except Exception as e:
                 st.error(f"Extraction failed: {e}")
 
-
-# --- Review & Commit Form ---
 if "extracted_bill" in st.session_state:
     bill = st.session_state["extracted_bill"]
     st.markdown('<div class="section-label" style="margin-top:1.5rem;">Verify Ledger Entry</div>', unsafe_allow_html=True)
@@ -457,8 +577,6 @@ if "extracted_bill" in st.session_state:
             del st.session_state["extracted_bill"]
             st.rerun()
 
-
-# --- Sync Activity Feed ---
 st.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
 head_col, btn_col = st.columns([5, 1])
 head_col.markdown('<div class="section-label">Sync Activity</div>', unsafe_allow_html=True)
