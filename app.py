@@ -19,7 +19,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# --- Light Minimalist SaaS Styling with Subtle Pastel Accents ---
+# --- Light Minimalist SaaS Styling ---
 st.markdown(
     """
     <style>
@@ -34,15 +34,14 @@ st.markdown(
         --text-primary: #0f172a;
         --text-secondary: #475569;
         --text-muted: #64748b;
-        --brand-primary: #4f46e5;
     }
 
     html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
         background-color: var(--bg-canvas) !important;
         background-image:
-            radial-gradient(at 12% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 48%),
-            radial-gradient(at 88% 4%, rgba(14, 165, 233, 0.08) 0px, transparent 45%) !important;
+            radial-gradient(at 12% 0%, rgba(99, 102, 241, 0.09) 0px, transparent 48%),
+            radial-gradient(at 88% 4%, rgba(14, 165, 233, 0.09) 0px, transparent 45%) !important;
         color: var(--text-primary) !important;
     }
 
@@ -61,7 +60,7 @@ st.markdown(
     }
 
     @keyframes fadeSlideUp {
-        from { opacity: 0; transform: translateY(10px); }
+        from { opacity: 0; transform: translateY(8px); }
         to { opacity: 1; transform: translateY(0); }
     }
 
@@ -84,13 +83,13 @@ st.markdown(
         align-items: center;
         gap: 6px;
         font-size: 0.72rem;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: 0.05em;
         text-transform: uppercase;
         color: #4338ca;
         background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 100%);
         border: 1px solid #c7d2fe;
-        padding: 0.28rem 0.7rem;
+        padding: 0.28rem 0.75rem;
         border-radius: 999px;
         margin-bottom: 0.75rem;
     }
@@ -98,88 +97,108 @@ st.markdown(
         font-size: 1.85rem;
         font-weight: 700;
         letter-spacing: -0.03em;
-        color: var(--text-primary);
+        color: #0f172a !important;
         margin: 0 0 0.4rem 0;
         line-height: 1.2;
     }
     .app-subtitle {
         font-size: 0.94rem;
-        color: var(--text-secondary);
+        color: #475569 !important;
         margin-bottom: 1.85rem;
         line-height: 1.55;
     }
 
     [data-testid="stFileUploader"] section {
-        background-color: var(--bg-surface) !important;
+        background-color: #ffffff !important;
         border: 1.5px dashed #cbd5e1 !important;
         border-radius: 12px !important;
         padding: 1.6rem !important;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        transition: all 0.2s ease;
     }
     [data-testid="stFileUploader"] section:hover {
         border-color: #6366f1 !important;
         background-color: #fafaff !important;
-        box-shadow: 0 4px 14px rgba(79, 70, 229, 0.06);
     }
     [data-testid="stFileUploader"] small,
     [data-testid="stFileUploader"] span,
     [data-testid="stFileUploader"] p {
-        color: var(--text-secondary) !important;
+        color: #475569 !important;
     }
 
-    .stButton > button, .stFormSubmitButton > button {
+    /* Secondary Buttons */
+    button[data-testid="stBaseButton-secondary"],
+    .stButton > button {
         border-radius: 9px !important;
         font-weight: 600 !important;
         font-size: 0.85rem !important;
-        letter-spacing: -0.01em;
         padding: 0.5rem 1rem !important;
-        border: 1px solid var(--border-subtle) !important;
-        background-color: var(--bg-surface) !important;
-        color: var(--text-primary) !important;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-        transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+        border: 1px solid #cbd5e1 !important;
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+        transition: all 0.18s ease;
     }
-    .stButton > button:hover, .stFormSubmitButton > button:hover {
-        border-color: var(--border-hover) !important;
-        background-color: var(--bg-subtle) !important;
+    button[data-testid="stBaseButton-secondary"]:hover,
+    .stButton > button:hover {
+        border-color: #94a3b8 !important;
+        background-color: #f1f5f9 !important;
+        color: #0f172a !important;
         transform: translateY(-1px);
     }
-    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
+
+    /* Primary Indigo Buttons (All Streamlit versions) */
+    button[data-testid="stBaseButton-primary"],
+    button[data-testid="stBaseButton-primaryFormSubmit"],
+    button[kind="primary"] {
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+        font-size: 0.88rem !important;
+        padding: 0.55rem 1.15rem !important;
         background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
         color: #ffffff !important;
         border: none !important;
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22) !important;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25) !important;
+        transition: all 0.18s ease;
     }
-    .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {
+    button[data-testid="stBaseButton-primary"] p,
+    button[data-testid="stBaseButton-primaryFormSubmit"] p,
+    button[kind="primary"] p {
+        color: #ffffff !important;
+    }
+    button[data-testid="stBaseButton-primary"]:hover,
+    button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
+    button[kind="primary"]:hover {
         background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%) !important;
-        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.3) !important;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35) !important;
+        transform: translateY(-1px);
     }
 
+    /* Forms & Inputs */
     [data-testid="stForm"] {
-        background-color: var(--bg-surface) !important;
-        border: 1px solid var(--border-subtle) !important;
+        background-color: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
         border-radius: 14px !important;
         padding: 1.5rem !important;
         box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
         animation: fadeSlideUp 0.35s ease forwards;
     }
     label p {
-        color: var(--text-secondary) !important;
-        font-weight: 500 !important;
+        color: #334155 !important;
+        font-weight: 600 !important;
         font-size: 0.82rem !important;
     }
     input[type="text"], input[type="number"], input[type="password"] {
         background-color: #f8fafc !important;
-        border: 1px solid var(--border-subtle) !important;
+        border: 1px solid #cbd5e1 !important;
         border-radius: 8px !important;
-        color: var(--text-primary) !important;
+        color: #0f172a !important;
         font-size: 0.88rem !important;
     }
     input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus {
         background-color: #ffffff !important;
-        border-color: #6366f1 !important;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+        border-color: #4f46e5 !important;
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12) !important;
     }
 
     .section-label {
@@ -187,7 +206,7 @@ st.markdown(
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.07em;
-        color: var(--text-muted);
+        color: #64748b !important;
         margin: 0.5rem 0 0.75rem 0;
     }
     .tx-row {
@@ -196,27 +215,27 @@ st.markdown(
         align-items: center;
         padding: 0.9rem 1.1rem;
         margin-bottom: 0.55rem;
-        background-color: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
+        background-color: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
         border-radius: 11px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
         animation: fadeSlideUp 0.3s ease forwards;
         transition: all 0.2s ease;
     }
     .tx-row:hover {
-        border-color: #c7d2fe;
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.06);
+        border-color: #c7d2fe !important;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.07);
         transform: translateY(-1px);
     }
     .tx-supplier {
-        font-size: 0.92rem;
+        font-size: 0.94rem;
         font-weight: 600;
-        color: var(--text-primary);
+        color: #0f172a !important;
     }
     .tx-meta {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.75rem;
-        color: var(--text-muted);
+        font-size: 0.76rem;
+        color: #64748b !important;
         margin-top: 0.2rem;
     }
     .tx-right {
@@ -228,7 +247,7 @@ st.markdown(
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.92rem;
         font-weight: 600;
-        color: var(--text-primary);
+        color: #0f172a !important;
         font-variant-numeric: tabular-nums;
     }
 
@@ -242,19 +261,19 @@ st.markdown(
         border-radius: 999px;
     }
     .badge-synced {
-        background-color: #ecfdf5;
-        color: #059669;
-        border: 1px solid #a7f3d0;
+        background-color: #ecfdf5 !important;
+        color: #059669 !important;
+        border: 1px solid #a7f3d0 !important;
     }
     .badge-pending {
-        background-color: #fffbeb;
-        color: #d97706;
-        border: 1px solid #fde68a;
+        background-color: #fffbeb !important;
+        color: #d97706 !important;
+        border: 1px solid #fde68a !important;
     }
     .badge-inactive {
-        background-color: #fef2f2;
-        color: #dc2626;
-        border: 1px solid #fecaca;
+        background-color: #fef2f2 !important;
+        color: #dc2626 !important;
+        border: 1px solid #fecaca !important;
     }
     .dot-live {
         width: 6px;
@@ -267,44 +286,44 @@ st.markdown(
     }
 
     .ws-card {
-        background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
-        border: 1px solid var(--border-subtle);
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
         border-radius: 10px;
         padding: 0.9rem;
         margin-top: 0.75rem;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .ws-status {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         font-size: 0.74rem;
-        color: #059669;
+        color: #059669 !important;
         font-weight: 600;
     }
     .ws-name {
         font-size: 0.94rem;
         font-weight: 700;
-        color: var(--text-primary);
+        color: #0f172a !important;
         margin-top: 0.3rem;
     }
     .stat-card {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
         border-radius: 11px;
         padding: 0.9rem 1rem;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
     }
     .stat-val {
-        font-size: 1.35rem;
+        font-size: 1.4rem;
         font-weight: 700;
-        color: var(--text-primary);
+        color: #0f172a !important;
         letter-spacing: -0.02em;
     }
     .stat-lbl {
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--text-muted);
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #64748b !important;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
@@ -386,23 +405,19 @@ with st.sidebar:
 
     if client_doc:
         st.markdown(
-            f"""
-            <div class="ws-card">
-                <div class="ws-status"><span class="dot-live"></span> Connected</div>
-                <div class="ws-name">{client_doc.get('client_name', license_key)}</div>
-                <div class="tx-meta">Key: {license_key}</div>
-            </div>
-            """,
+            f'<div class="ws-card">'
+            f'<div class="ws-status"><span class="dot-live"></span> Connected</div>'
+            f'<div class="ws-name">{client_doc.get("client_name", license_key)}</div>'
+            f'<div class="tx-meta">Key: {license_key}</div>'
+            f'</div>',
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            """
-            <div class="ws-card" style="border-color: #fecaca; background: #fef2f2;">
-                <div style="color:#dc2626; font-size:0.8rem; font-weight:600;">Invalid or Inactive Key</div>
-                <div class="tx-meta" style="color:#991b1b;">Enter an active license key to continue.</div>
-            </div>
-            """,
+            '<div class="ws-card" style="border-color: #fecaca; background: #fef2f2;">'
+            '<div style="color:#dc2626; font-size:0.8rem; font-weight:600;">Invalid or Inactive Key</div>'
+            '<div class="tx-meta" style="color:#991b1b;">Enter an active license key to continue.</div>'
+            '</div>',
             unsafe_allow_html=True,
         )
 
@@ -422,7 +437,7 @@ with st.sidebar:
 
 
 # ==============================================================================
-# ADMIN CONSOLE VIEW (When Master Password is Entered)
+# ADMIN CONSOLE VIEW
 # ==============================================================================
 if is_admin:
     st.markdown('<div class="app-pill">Master Control</div>', unsafe_allow_html=True)
@@ -442,11 +457,11 @@ if is_admin:
         unsafe_allow_html=True,
     )
     s2.markdown(
-        f'<div class="stat-card"><div class="stat-lbl">Active Licenses</div><div class="stat-val" style="color:#059669;">{active_count}</div></div>',
+        f'<div class="stat-card"><div class="stat-lbl">Active Licenses</div><div class="stat-val" style="color:#059669 !important;">{active_count}</div></div>',
         unsafe_allow_html=True,
     )
     s3.markdown(
-        f'<div class="stat-card"><div class="stat-lbl">Vouchers Processed</div><div class="stat-val" style="color:#4f46e5;">{total_vouchers}</div></div>',
+        f'<div class="stat-card"><div class="stat-lbl">Vouchers Processed</div><div class="stat-val" style="color:#4f46e5 !important;">{total_vouchers}</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -489,15 +504,11 @@ if is_admin:
 
         row_col, act_col = st.columns([4, 1])
         row_col.markdown(
-            f"""
-            <div class="tx-row" style="margin-bottom:0.4rem;">
-                <div>
-                    <div class="tx-supplier">{cname}</div>
-                    <div class="tx-meta">KEY: {ckey} · {bill_count} vouchers</div>
-                </div>
-                <span class="badge {badge_cls}"><span class="dot-live"></span>{badge_lbl}</span>
-            </div>
-            """,
+            f'<div class="tx-row" style="margin-bottom:0.4rem;">'
+            f'<div><div class="tx-supplier">{cname}</div>'
+            f'<div class="tx-meta">KEY: {ckey} · {bill_count} vouchers</div></div>'
+            f'<span class="badge {badge_cls}"><span class="dot-live"></span>{badge_lbl}</span>'
+            f'</div>',
             unsafe_allow_html=True,
         )
         btn_label = "Suspend" if is_act else "Activate"
@@ -510,7 +521,7 @@ if is_admin:
 
 
 # ==============================================================================
-# CLIENT WORKSPACE VIEW (Standard Invoice Ingestion)
+# CLIENT WORKSPACE VIEW
 # ==============================================================================
 st.markdown('<div class="app-pill">TallyPrime Cloud Bridge</div>', unsafe_allow_html=True)
 st.markdown('<h1 class="app-title">Purchase Voucher Ingestion</h1>', unsafe_allow_html=True)
@@ -596,18 +607,14 @@ if recent_bills:
         status_text = "Synced" if is_synced else "Queued"
         amount_fmt = f"₹{float(b.get('grand_total', 0)):,.2f}"
 
-        rows_html += f"""
-        <div class="tx-row">
-            <div>
-                <div class="tx-supplier">{b.get('supplier_name', 'Unknown')}</div>
-                <div class="tx-meta">INV #{b.get('invoice_no', '—')} · {b.get('tally_date', '')}</div>
-            </div>
-            <div class="tx-right">
-                <div class="tx-amount">{amount_fmt}</div>
-                <span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span>
-            </div>
-        </div>
-        """
+        rows_html += (
+            f'<div class="tx-row">'
+            f'<div><div class="tx-supplier">{b.get("supplier_name", "Unknown")}</div>'
+            f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}</div></div>'
+            f'<div class="tx-right"><div class="tx-amount">{amount_fmt}</div>'
+            f'<span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span></div>'
+            f'</div>'
+        )
     st.markdown(rows_html, unsafe_allow_html=True)
 else:
     st.markdown(
