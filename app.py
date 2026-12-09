@@ -45,7 +45,7 @@ st.markdown(
         color: var(--text-primary) !important;
     }
 
-    /* Hide Streamlit branding while keeping sidebar toggle visible */
+    /* Hide default Streamlit branding */
     #MainMenu, footer, .stDeployButton {
         visibility: hidden !important;
         display: none !important;
@@ -53,18 +53,35 @@ st.markdown(
     header[data-testid="stHeader"] {
         background: transparent !important;
     }
-    [data-testid="stSidebarCollapsedControl"] {
+
+    /* Force Sidebar Collapse & Expand Arrows to always be visible */
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stExpandSidebarButton"],
+    [data-testid="stSidebarCollapseButton"] {
         visibility: visible !important;
-        display: flex !important;
+        opacity: 1 !important;
+        background-color: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 8px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+    }
+    [data-testid="stSidebarCollapsedControl"] button,
+    [data-testid="stExpandSidebarButton"] button,
+    [data-testid="stSidebarCollapseButton"] button,
+    button[data-testid="stBaseButton-headerNoPadding"] {
+        background-color: #ffffff !important;
         color: #0f172a !important;
     }
-    [data-testid="stSidebarCollapsedControl"] svg {
+    [data-testid="stSidebarCollapsedControl"] svg,
+    [data-testid="stExpandSidebarButton"] svg,
+    [data-testid="stSidebarCollapseButton"] svg,
+    header[data-testid="stHeader"] svg {
         fill: #0f172a !important;
         color: #0f172a !important;
     }
 
     .block-container {
-        max-width: 760px;
+        max-width: 780px;
         padding-top: 2.5rem;
         padding-bottom: 4rem;
     }
@@ -86,6 +103,35 @@ st.markdown(
     }
     section[data-testid="stSidebar"] * {
         color: var(--text-primary);
+    }
+
+    /* Fix Expander & Password Eye Button Styling */
+    [data-testid="stExpander"] {
+        background-color: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stExpander"] details summary {
+        background-color: #f8fafc !important;
+        color: #0f172a !important;
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stExpander"] details summary:hover {
+        background-color: #f1f5f9 !important;
+    }
+    [data-testid="stExpander"] svg {
+        fill: #0f172a !important;
+        color: #0f172a !important;
+    }
+    [data-testid="stTextInput"] button {
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #475569 !important;
+    }
+    [data-testid="stTextInput"] button svg {
+        fill: #475569 !important;
     }
 
     .app-pill {
@@ -141,8 +187,8 @@ st.markdown(
     .stButton > button {
         border-radius: 9px !important;
         font-weight: 600 !important;
-        font-size: 0.85rem !important;
-        padding: 0.5rem 1rem !important;
+        font-size: 0.84rem !important;
+        padding: 0.48rem 0.9rem !important;
         border: 1px solid #cbd5e1 !important;
         background-color: #ffffff !important;
         color: #0f172a !important;
@@ -223,7 +269,7 @@ st.markdown(
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0.9rem 1.1rem;
+        padding: 0.85rem 1rem;
         margin-bottom: 0.55rem;
         background-color: #ffffff !important;
         border: 1px solid #e2e8f0 !important;
@@ -244,7 +290,7 @@ st.markdown(
     }
     .tx-meta {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.76rem;
+        font-size: 0.75rem;
         color: #64748b !important;
         margin-top: 0.2rem;
     }
@@ -269,6 +315,7 @@ st.markdown(
         font-weight: 600;
         padding: 0.25rem 0.65rem;
         border-radius: 999px;
+        white-space: nowrap;
     }
     .badge-synced {
         background-color: #ecfdf5 !important;
@@ -354,6 +401,13 @@ db = get_db()
 genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 ADMIN_SECRET = os.getenv("ADMIN_PASSWORD", "admin123")
 
+if "admin_pass_input" not in st.session_state:
+    st.session_state["admin_pass_input"] = ""
+
+
+def exit_admin_mode():
+    st.session_state["admin_pass_input"] = ""
+
 
 class InvoiceData(BaseModel):
     supplier_name: str
@@ -432,25 +486,31 @@ with st.sidebar:
         )
 
     st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
-    with st.expander("Admin Console"):
-        admin_pass = st.text_input(
+    is_admin = st.session_state["admin_pass_input"] == ADMIN_SECRET
+
+    with st.expander("Admin Console", expanded=is_admin):
+        st.text_input(
             "Master Password",
             type="password",
+            key="admin_pass_input",
             placeholder="Enter admin password",
             label_visibility="collapsed",
         )
-        is_admin = admin_pass == ADMIN_SECRET
-        if admin_pass and not is_admin:
+        is_admin = st.session_state["admin_pass_input"] == ADMIN_SECRET
+        if st.session_state["admin_pass_input"] and not is_admin:
             st.caption("Incorrect password.")
         elif is_admin:
-            st.caption("Admin mode active.")
+            st.button("← Exit Admin Mode", on_click=exit_admin_mode, use_container_width=True)
 
 
 # ==============================================================================
 # ADMIN CONSOLE VIEW
 # ==============================================================================
 if is_admin:
-    st.markdown('<div class="app-pill">Master Control</div>', unsafe_allow_html=True)
+    top_l, top_r = st.columns([3.5, 1.3])
+    top_l.markdown('<div class="app-pill">Master Control</div>', unsafe_allow_html=True)
+    top_r.button("← Back to App", on_click=exit_admin_mode, use_container_width=True)
+
     st.markdown('<h1 class="app-title">License & Tenant Management</h1>', unsafe_allow_html=True)
     st.markdown(
         '<p class="app-subtitle">Provision new client workspaces, monitor voucher volume, or suspend access in real time.</p>',
@@ -512,7 +572,7 @@ if is_admin:
         badge_cls = "badge-synced" if is_act else "badge-inactive"
         badge_lbl = "Active" if is_act else "Suspended"
 
-        row_col, act_col = st.columns([4, 1])
+        row_col, act_col = st.columns([3.5, 1.3], vertical_alignment="center")
         row_col.markdown(
             f'<div class="tx-row" style="margin-bottom:0.4rem;">'
             f'<div><div class="tx-supplier">{cname}</div>'
