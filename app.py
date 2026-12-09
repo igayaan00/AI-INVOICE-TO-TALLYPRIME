@@ -431,7 +431,6 @@ def format_tally_date(raw_date: str, edu_mode: bool) -> str:
     if len(digits) != 8:
         digits = "20260401"
     if edu_mode:
-        # Force 1st day of the month (YYYYMM01) for Tally Educational Mode
         return digits[:6] + "01"
     return digits
 
@@ -495,7 +494,20 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
 
-    st.markdown("<div style='height: 0.9rem;'></div>", unsafe_allow_html=True)
+    st.markdown('<div class="section-label" style="margin-top:1.1rem;">Target Tally Company</div>', unsafe_allow_html=True)
+    target_company = st.text_input(
+        "Target Tally Company",
+        value="",
+        placeholder="Exact company name in Tally (optional)",
+        help="Enter the exact company name open in TallyPrime (e.g. Test Automation). Leave blank to use the active company.",
+        label_visibility="collapsed",
+    ).strip()
+    if target_company:
+        st.caption(f"Routing strictly to: **{target_company}**")
+    else:
+        st.caption("Routing to active company in Tally.")
+
+    st.markdown("<div style='height: 0.7rem;'></div>", unsafe_allow_html=True)
     edu_mode = st.toggle(
         "Tally Educational Mode",
         value=True,
@@ -504,7 +516,7 @@ with st.sidebar:
     if edu_mode:
         st.caption("Dates auto-align to 1st of month (YYYYMM01).")
 
-    st.markdown("<div style='height: 1.2rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 1.1rem;'></div>", unsafe_allow_html=True)
     is_admin = st.session_state["admin_pass_input"] == ADMIN_SECRET
 
     with st.expander("Admin Console", expanded=is_admin):
@@ -665,6 +677,7 @@ if "extracted_bill" in st.session_state:
             db["invoices"].insert_one(
                 {
                     "license_key": license_key,
+                    "target_company": target_company,
                     "supplier_name": supplier.strip(),
                     "invoice_no": inv_no.strip(),
                     "tally_date": final_date,
@@ -698,11 +711,12 @@ if recent_bills:
         dot_cls = "dot-live" if is_synced else "dot-live dot-pulse"
         status_text = "Synced" if is_synced else "Queued"
         amount_fmt = f"₹{float(b.get('grand_total', 0)):,.2f}"
+        comp_tag = f" · {b['target_company']}" if b.get("target_company") else ""
 
         row_html = (
             f'<div class="tx-row">'
             f'<div><div class="tx-supplier">{b.get("supplier_name", "Unknown")}</div>'
-            f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}</div></div>'
+            f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}{comp_tag}</div></div>'
             f'<div class="tx-right"><div class="tx-amount">{amount_fmt}</div>'
             f'<span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span></div>'
             f'</div>'
