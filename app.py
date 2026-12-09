@@ -270,7 +270,7 @@ st.markdown(
         justify-content: space-between;
         align-items: center;
         padding: 0.85rem 1rem;
-        margin-bottom: 0.55rem;
+        margin-bottom: 0.5rem;
         background-color: #ffffff !important;
         border: 1px solid #e2e8f0 !important;
         border-radius: 11px;
@@ -297,7 +297,7 @@ st.markdown(
     .tx-right {
         display: flex;
         align-items: center;
-        gap: 1rem;
+        gap: 0.9rem;
     }
     .tx-amount {
         font-family: 'JetBrains Mono', monospace;
@@ -426,6 +426,16 @@ def generate_key(prefix: str = "TLY") -> str:
     return f"{prefix}-{code}"
 
 
+def format_tally_date(raw_date: str, edu_mode: bool) -> str:
+    digits = "".join(ch for ch in str(raw_date or "") if ch.isdigit())
+    if len(digits) != 8:
+        digits = "20260401"
+    if edu_mode:
+        # Force 1st day of the month (YYYYMM01) for Tally Educational Mode
+        return digits[:6] + "01"
+    return digits
+
+
 def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     prompt = """
     Extract GST purchase invoice fields accurately.
@@ -461,7 +471,7 @@ with st.sidebar:
         value="DEMO-01",
         placeholder="Enter workspace key",
         label_visibility="collapsed",
-    ).strip()
+    ).strip().upper()
 
     client_doc = None
     if license_key:
@@ -485,7 +495,16 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
 
-    st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 0.9rem;'></div>", unsafe_allow_html=True)
+    edu_mode = st.toggle(
+        "Tally Educational Mode",
+        value=True,
+        help="Automatically sets voucher dates to the 1st of the month (YYYYMM01) so Tally Educational Mode accepts them.",
+    )
+    if edu_mode:
+        st.caption("Dates auto-align to 1st of month (YYYYMM01).")
+
+    st.markdown("<div style='height: 1.2rem;'></div>", unsafe_allow_html=True)
     is_admin = st.session_state["admin_pass_input"] == ADMIN_SECRET
 
     with st.expander("Admin Console", expanded=is_admin):
@@ -623,13 +642,15 @@ if "extracted_bill" in st.session_state:
     bill = st.session_state["extracted_bill"]
     st.markdown('<div class="section-label" style="margin-top:1.5rem;">Verify Ledger Entry</div>', unsafe_allow_html=True)
 
+    default_date = format_tally_date(bill.get("invoice_date", "20260401"), edu_mode)
+
     with st.form("verify_form"):
         col1, col2 = st.columns([2, 1])
         supplier = col1.text_input("Supplier Ledger Name", value=bill["supplier_name"])
         inv_no = col2.text_input("Invoice Number", value=bill["invoice_no"])
 
         c1, c2, c3 = st.columns(3)
-        tally_date = c1.text_input("Voucher Date (YYYYMMDD)", value=bill.get("invoice_date", "20260401"))
+        tally_date = c1.text_input("Voucher Date (YYYYMMDD)", value=default_date)
         taxable = c2.number_input("Taxable Value", value=float(bill["taxable_value"]), step=1.0)
         grand_total = c3.number_input("Grand Total", value=float(bill["grand_total"]), step=1.0)
 
@@ -640,12 +661,13 @@ if "extracted_bill" in st.session_state:
 
         submitted = st.form_submit_button("Commit to Sync Queue", type="primary", use_container_width=True)
         if submitted:
+            final_date = format_tally_date(tally_date, edu_mode)
             db["invoices"].insert_one(
                 {
                     "license_key": license_key,
                     "supplier_name": supplier.strip(),
                     "invoice_no": inv_no.strip(),
-                    "tally_date": tally_date.strip(),
+                    "tally_date": final_date,
                     "taxable_value": taxable,
                     "cgst": cgst,
                     "sgst": sgst,
@@ -669,15 +691,15 @@ recent_bills = list(
 )
 
 if recent_bills:
-    rows_html = ""
     for b in recent_bills:
+        bill_id = str(b["_id"])
         is_synced = b.get("status") == "synced"
         badge_cls = "badge-synced" if is_synced else "badge-pending"
         dot_cls = "dot-live" if is_synced else "dot-live dot-pulse"
         status_text = "Synced" if is_synced else "Queued"
         amount_fmt = f"₹{float(b.get('grand_total', 0)):,.2f}"
 
-        rows_html += (
+        row_html = (
             f'<div class="tx-row">'
             f'<div><div class="tx-supplier">{b.get("supplier_name", "Unknown")}</div>'
             f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}</div></div>'
@@ -685,7 +707,15 @@ if recent_bills:
             f'<span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span></div>'
             f'</div>'
         )
-    st.markdown(rows_html, unsafe_allow_html=True)
+
+        if is_synced:
+            st.markdown(row_html, unsafe_allow_html=True)
+        else:
+            c_card, c_del = st.columns([5.2, 1], vertical_alignment="center")
+            c_card.markdown(row_html, unsafe_allow_html=True)
+            if c_del.button("Delete", key=f"del_{bill_id}", use_container_width=True):
+                db["invoices"].delete_one({"_id": b["_id"]})
+                st.rerun()
 else:
     st.markdown(
         '<div class="tx-row"><div class="tx-meta">No vouchers queued yet. Upload an invoice above to begin.</div></div>',
