@@ -492,12 +492,14 @@ def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
 
 
 # --- Sidebar: Workspace Authentication & Admin Access ---
+url_key = str(st.query_params.get("key", "")).strip().upper()
+
 with st.sidebar:
     st.markdown('<div class="section-label">Workspace Access</div>', unsafe_allow_html=True)
     license_key = st.text_input(
         "License Key",
-        value="DEMO-01",
-        placeholder="Enter workspace key",
+        value=url_key,
+        placeholder="Enter your license key",
         label_visibility="collapsed",
     ).strip().upper()
 
@@ -514,11 +516,19 @@ with st.sidebar:
             f'</div>',
             unsafe_allow_html=True,
         )
-    else:
+    elif license_key:
         st.markdown(
             '<div class="ws-card" style="border-color: #fecaca; background: #fef2f2;">'
             '<div style="color:#dc2626; font-size:0.8rem; font-weight:600;">Invalid or Inactive Key</div>'
-            '<div class="tx-meta" style="color:#991b1b;">Enter an active license key to continue.</div>'
+            '<div class="tx-meta" style="color:#991b1b;">Check your license key or contact admin.</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            '<div class="ws-card">'
+            '<div style="color:#475569; font-size:0.8rem; font-weight:600;">Workspace Locked</div>'
+            '<div class="tx-meta">Enter your license key above to unlock.</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -618,7 +628,7 @@ if is_admin:
                         "created_at": datetime.now(timezone.utc),
                     }
                 )
-                st.success(f"Provisioned {clean_name} ({clean_key})")
+                st.success(f"Provisioned {clean_name} ({clean_key}) — Direct link: ?key={clean_key}")
                 st.rerun()
 
     st.markdown('<div class="section-label" style="margin-top:1.75rem;">Registered Workspaces</div>', unsafe_allow_html=True)
@@ -661,6 +671,13 @@ st.markdown(
 )
 
 if not client_doc:
+    st.markdown(
+        '<div class="ws-card" style="padding:1.25rem; margin-top:0.5rem;">'
+        '<div style="font-weight:700; font-size:0.95rem; color:#0f172a;">Workspace Locked</div>'
+        '<div class="tx-meta" style="margin-top:0.3rem;">Enter your assigned License Key in the left sidebar (or open your direct client link) to upload and sync vouchers.</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     st.stop()
 
 uploaded_file = st.file_uploader(
