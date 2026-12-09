@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import secrets
 import string
@@ -393,7 +394,11 @@ st.markdown(
 # --- Database & Extraction Clients ---
 @st.cache_resource
 def get_db():
-    client = MongoClient(os.getenv("MONGO_URI"))
+    mongo_uri = os.getenv("MONGO_URI")
+    if not mongo_uri:
+        st.error("MONGO_URI environment variable is missing.")
+        st.stop()
+    client = MongoClient(mongo_uri)
     return client["tally_saas"]
 
 
@@ -431,20 +436,27 @@ def format_tally_date(raw_date: str, edu_mode: bool) -> str:
     if len(digits) != 8:
         digits = "20260401"
     if edu_mode:
-        return digits[:6] + "01"
+        month = digits[4:6]
+        if not ("01" <= month <= "12"):
+            month = "04"
+        # Align inside active FY 2026-27 (Apr-Dec -> 2026, Jan-Mar -> 2027) on the 1st
+        fy_year = "2026" if int(month) >= 4 else "2027"
+        return f"{fy_year}{month}01"
     return digits
 
 
 def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     prompt = """
-    Extract GST purchase invoice fields accurately.
+    Extract GST purchase invoice fields accurately so that:
+    taxable_value + cgst + sgst + round_off = grand_total.
+
     - supplier_name: Legal or trade name of the seller
     - invoice_no: Invoice or bill reference number
     - invoice_date: Date in YYYYMMDD format (default to 20260401 if unclear)
     - taxable_value: Total taxable base amount before GST
     - cgst: Total CGST amount (0 if IGST or exempt)
     - sgst: Total SGST amount (0 if IGST or exempt)
-    - round_off: Round-off adjustment (can be negative, 0 if none)
+    - round_off: Combined adjustment for round-off, discounts (must be NEGATIVE, e.g. -100.0), or extra charges/freight (POSITIVE), so that taxable_value + cgst + sgst + round_off equals grand_total
     - grand_total: Final payable invoice total
     """
     response = genai_client.models.generate_content(
@@ -459,7 +471,24 @@ def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
             temperature=0.1,
         ),
     )
-    return json.loads(response.text)
+    data = json.loads(response.text)
+
+    # --- Automatic Math Balancer (Discounts & Round-Off Fix) ---
+    taxable = float(data.get("taxable_value", 0) or 0)
+    cgst = float(data.get("cgst", 0) or 0)
+    sgst = float(data.get("sgst", 0) or 0)
+    round_off = float(data.get("round_off", 0) or 0)
+    grand_total = float(data.get("grand_total", 0) or 0)
+
+    expected_total = round(taxable + cgst + sgst + round_off, 2)
+    diff = round(grand_total - expected_total, 2)
+
+    # Auto-adjust negative discounts, minor round-offs (< Rs 5), or intra-state GST differences;
+    # leave pure positive differences on zero-CGST/SGST bills untouched so sync_agent posts them to IGST.
+    if diff != 0 and (diff < 0 or abs(diff) < 5.0 or (cgst > 0 or sgst > 0)):
+        data["round_off"] = round(round_off + diff, 2)
+
+    return data
 
 
 # --- Sidebar: Workspace Authentication & Admin Access ---
@@ -511,10 +540,10 @@ with st.sidebar:
     edu_mode = st.toggle(
         "Tally Educational Mode",
         value=True,
-        help="Automatically sets voucher dates to the 1st of the month (YYYYMM01) so Tally Educational Mode accepts them.",
+        help="Maps voucher dates into the active FY (2026-27) on the 1st of the month (YYYYMM01) so Tally Educational Mode accepts them.",
     )
     if edu_mode:
-        st.caption("Dates auto-align to 1st of month (YYYYMM01).")
+        st.caption("Dates auto-align to FY 2026-27 (1st of month).")
 
     st.markdown("<div style='height: 1.1rem;'></div>", unsafe_allow_html=True)
     is_admin = st.session_state["admin_pass_input"] == ADMIN_SECRET
@@ -640,6 +669,12 @@ uploaded_file = st.file_uploader(
     label_visibility="collapsed",
 )
 
+# Clear stale extraction form whenever a new file is selected or removed
+current_file_sig = f"{uploaded_file.name}_{uploaded_file.size}" if uploaded_file else None
+if st.session_state.get("last_file_sig") != current_file_sig:
+    st.session_state["last_file_sig"] = current_file_sig
+    st.session_state.pop("extracted_bill", None)
+
 if uploaded_file:
     if st.button("Extract Invoice Fields", type="primary", use_container_width=True):
         with st.spinner("Parsing document structure..."):
@@ -652,9 +687,27 @@ if uploaded_file:
 
 if "extracted_bill" in st.session_state:
     bill = st.session_state["extracted_bill"]
-    st.markdown('<div class="section-label" style="margin-top:1.5rem;">Verify Ledger Entry</div>', unsafe_allow_html=True)
+
+    hdr_l, hdr_r = st.columns([4.5, 1], vertical_alignment="center")
+    hdr_l.markdown('<div class="section-label" style="margin-top:1.5rem;">Verify Ledger Entry</div>', unsafe_allow_html=True)
+    if hdr_r.button("Discard", use_container_width=True):
+        st.session_state.pop("extracted_bill", None)
+        st.rerun()
 
     default_date = format_tally_date(bill.get("invoice_date", "20260401"), edu_mode)
+
+    # Show extracted math balance status
+    calc_sum = round(
+        float(bill["taxable_value"]) + float(bill["cgst"]) + float(bill["sgst"]) + float(bill["round_off"]),
+        2,
+    )
+    diff_val = round(float(bill["grand_total"]) - calc_sum, 2)
+    if abs(diff_val) < 0.01:
+        st.caption(f"Ledger Balanced: Debit = Credit (₹{float(bill['grand_total']):,.2f})")
+    elif float(bill["cgst"]) == 0 and float(bill["sgst"]) == 0 and diff_val >= 1.0:
+        st.caption(f"IGST Detected: ₹{diff_val:,.2f} will automatically post to the IGST ledger.")
+    else:
+        st.warning(f"Balance difference of ₹{diff_val:,.2f} detected — verify Round Off before committing.")
 
     with st.form("verify_form"):
         col1, col2 = st.columns([2, 1])
@@ -669,29 +722,54 @@ if "extracted_bill" in st.session_state:
         g1, g2, g3 = st.columns(3)
         cgst = g1.number_input("CGST", value=float(bill["cgst"]), step=1.0)
         sgst = g2.number_input("SGST", value=float(bill["sgst"]), step=1.0)
-        round_off = g3.number_input("Round Off", value=float(bill["round_off"]), step=0.01)
+        round_off = g3.number_input("Round Off / Discount", value=float(bill["round_off"]), step=0.01)
 
+        allow_duplicate = st.checkbox("Allow duplicate invoice number if already queued/synced", value=False)
         submitted = st.form_submit_button("Commit to Sync Queue", type="primary", use_container_width=True)
+
         if submitted:
+            clean_supplier = supplier.strip()
+            clean_inv = inv_no.strip()
             final_date = format_tally_date(tally_date, edu_mode)
-            db["invoices"].insert_one(
-                {
-                    "license_key": license_key,
-                    "target_company": target_company,
-                    "supplier_name": supplier.strip(),
-                    "invoice_no": inv_no.strip(),
-                    "tally_date": final_date,
-                    "taxable_value": taxable,
-                    "cgst": cgst,
-                    "sgst": sgst,
-                    "round_off": round_off,
-                    "grand_total": grand_total,
-                    "status": "pending",
-                    "created_at": datetime.now(timezone.utc),
-                }
-            )
-            del st.session_state["extracted_bill"]
-            st.rerun()
+
+            if not clean_supplier:
+                st.error("Supplier Ledger Name cannot be empty.")
+            elif grand_total <= 0:
+                st.error("Grand Total must be greater than zero.")
+            else:
+                existing_dup = None
+                if clean_inv and clean_inv.upper() != "NA" and not allow_duplicate:
+                    existing_dup = db["invoices"].find_one(
+                        {
+                            "license_key": license_key,
+                            "invoice_no": clean_inv,
+                            "supplier_name": {"$regex": f"^{re.escape(clean_supplier)}$", "$options": "i"},
+                        }
+                    )
+
+                if existing_dup:
+                    st.error(
+                        f"Duplicate Blocked: Invoice #{clean_inv} from '{clean_supplier}' is already {existing_dup.get('status', 'queued')}. Tick the checkbox above to force queue."
+                    )
+                else:
+                    db["invoices"].insert_one(
+                        {
+                            "license_key": license_key,
+                            "target_company": target_company,
+                            "supplier_name": clean_supplier,
+                            "invoice_no": clean_inv or "NA",
+                            "tally_date": final_date,
+                            "taxable_value": taxable,
+                            "cgst": cgst,
+                            "sgst": sgst,
+                            "round_off": round_off,
+                            "grand_total": grand_total,
+                            "status": "pending",
+                            "created_at": datetime.now(timezone.utc),
+                        }
+                    )
+                    st.session_state.pop("extracted_bill", None)
+                    st.rerun()
 
 st.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
 head_col, btn_col = st.columns([5, 1])
