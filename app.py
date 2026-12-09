@@ -1,6 +1,6 @@
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import streamlit as st
 from dotenv import load_dotenv
 from pymongo import MongoClient
@@ -10,18 +10,308 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-st.set_page_config(page_title="TallyAI Cloud", page_icon="🧾", layout="centered")
+st.set_page_config(
+    page_title="LedgerSync — TallyPrime Cloud Bridge",
+    page_icon="▪",
+    layout="centered",
+    initial_sidebar_state="expanded",
+)
 
-# --- MongoDB & Gemini Setup ---
+# --- Light Minimalist SaaS Styling with Subtle Pastel Accents ---
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root {
+        --bg-canvas: #f8fafc;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --border-subtle: #e2e8f0;
+        --border-hover: #cbd5e1;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-muted: #64748b;
+        --brand-primary: #4f46e5;
+        --brand-hover: #4338ca;
+        --brand-soft: #eef2ff;
+    }
+
+    /* Force Light Canvas & Typography */
+    html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--bg-canvas) !important;
+        background-image:
+            radial-gradient(at 12% 0%, rgba(99, 102, 241, 0.08) 0px, transparent 48%),
+            radial-gradient(at 88% 4%, rgba(14, 165, 233, 0.08) 0px, transparent 45%) !important;
+        color: var(--text-primary) !important;
+    }
+
+    /* Hide default Streamlit chrome */
+    #MainMenu, footer, .stDeployButton, [data-testid="stToolbar"] {
+        visibility: hidden !important;
+        display: none !important;
+    }
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
+
+    /* Container Spacing */
+    .block-container {
+        max-width: 740px;
+        padding-top: 2.5rem;
+        padding-bottom: 4rem;
+    }
+
+    /* Micro-Animations */
+    @keyframes fadeSlideUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseRing {
+        0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+        70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #ffffff !important;
+        border-right: 1px solid var(--border-subtle) !important;
+    }
+    section[data-testid="stSidebar"] * {
+        color: var(--text-primary);
+    }
+
+    /* Header Pill & Typography */
+    .app-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #4338ca;
+        background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 100%);
+        border: 1px solid #c7d2fe;
+        padding: 0.28rem 0.7rem;
+        border-radius: 999px;
+        margin-bottom: 0.75rem;
+    }
+    .app-title {
+        font-size: 1.85rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        color: var(--text-primary);
+        margin: 0 0 0.4rem 0;
+        line-height: 1.2;
+    }
+    .app-subtitle {
+        font-size: 0.94rem;
+        color: var(--text-secondary);
+        margin-bottom: 1.85rem;
+        line-height: 1.55;
+    }
+
+    /* File Uploader Card */
+    [data-testid="stFileUploader"] section {
+        background-color: var(--bg-surface) !important;
+        border: 1.5px dashed #cbd5e1 !important;
+        border-radius: 12px !important;
+        padding: 1.6rem !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    [data-testid="stFileUploader"] section:hover {
+        border-color: #6366f1 !important;
+        background-color: #fafaff !important;
+        box-shadow: 0 4px 14px rgba(79, 70, 229, 0.06);
+    }
+    [data-testid="stFileUploader"] small,
+    [data-testid="stFileUploader"] span,
+    [data-testid="stFileUploader"] p {
+        color: var(--text-secondary) !important;
+    }
+
+    /* Buttons */
+    .stButton > button, .stFormSubmitButton > button {
+        border-radius: 9px !important;
+        font-weight: 600 !important;
+        font-size: 0.88rem !important;
+        letter-spacing: -0.01em;
+        padding: 0.55rem 1.15rem !important;
+        border: 1px solid var(--border-subtle) !important;
+        background-color: var(--bg-surface) !important;
+        color: var(--text-primary) !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .stButton > button:hover, .stFormSubmitButton > button:hover {
+        border-color: var(--border-hover) !important;
+        background-color: var(--bg-subtle) !important;
+        transform: translateY(-1px);
+    }
+    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+        color: #ffffff !important;
+        border: none !important;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.22) !important;
+    }
+    .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {
+        background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%) !important;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.3) !important;
+    }
+
+    /* Review Form Card */
+    [data-testid="stForm"] {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: 14px !important;
+        padding: 1.5rem !important;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+        animation: fadeSlideUp 0.35s ease forwards;
+    }
+    label p {
+        color: var(--text-secondary) !important;
+        font-weight: 500 !important;
+        font-size: 0.82rem !important;
+    }
+    input[type="text"], input[type="number"] {
+        background-color: #f8fafc !important;
+        border: 1px solid var(--border-subtle) !important;
+        border-radius: 8px !important;
+        color: var(--text-primary) !important;
+        font-size: 0.88rem !important;
+    }
+    input[type="text"]:focus, input[type="number"]:focus {
+        background-color: #ffffff !important;
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12) !important;
+    }
+
+    /* Activity Feed Rows */
+    .section-label {
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: var(--text-muted);
+        margin: 0.5rem 0 0.75rem 0;
+    }
+    .tx-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.9rem 1.1rem;
+        margin-bottom: 0.55rem;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 11px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        animation: fadeSlideUp 0.3s ease forwards;
+        transition: all 0.2s ease;
+    }
+    .tx-row:hover {
+        border-color: #c7d2fe;
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.06);
+        transform: translateY(-1px);
+    }
+    .tx-supplier {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+    .tx-meta {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-top: 0.2rem;
+    }
+    .tx-right {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+    .tx-amount {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Status Badges */
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.25rem 0.65rem;
+        border-radius: 999px;
+    }
+    .badge-synced {
+        background-color: #ecfdf5;
+        color: #059669;
+        border: 1px solid #a7f3d0;
+    }
+    .badge-pending {
+        background-color: #fffbeb;
+        color: #d97706;
+        border: 1px solid #fde68a;
+    }
+    .dot-live {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: currentColor;
+    }
+    .dot-pulse {
+        animation: pulseRing 1.8s infinite;
+    }
+
+    /* Sidebar Workspace Card */
+    .ws-card {
+        background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 0.9rem;
+        margin-top: 0.75rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+    .ws-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.74rem;
+        color: #059669;
+        font-weight: 600;
+    }
+    .ws-name {
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-top: 0.3rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# --- Database & Extraction Clients ---
 @st.cache_resource
 def get_db():
     client = MongoClient(os.getenv("MONGO_URI"))
     return client["tally_saas"]
 
+
 db = get_db()
 genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# --- Structured Output Schema ---
+
 class InvoiceData(BaseModel):
     supplier_name: str
     invoice_no: str
@@ -32,23 +322,24 @@ class InvoiceData(BaseModel):
     round_off: float
     grand_total: float
 
+
 def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     prompt = """
-    Extract GST purchase invoice details accurately.
-    - supplier_name: Legal/trade name of the seller
-    - invoice_no: Invoice/Bill number
-    - invoice_date: Date in YYYYMMDD format (if unclear, use 20260401)
-    - taxable_value: Total taxable amount before GST
-    - cgst: Total CGST amount (0 if IGST/none)
-    - sgst: Total SGST amount (0 if IGST/none)
-    - round_off: Round off amount (can be negative, 0 if none)
-    - grand_total: Final invoice total
+    Extract GST purchase invoice fields accurately.
+    - supplier_name: Legal or trade name of the seller
+    - invoice_no: Invoice or bill reference number
+    - invoice_date: Date in YYYYMMDD format (default to 20260401 if unclear)
+    - taxable_value: Total taxable base amount before GST
+    - cgst: Total CGST amount (0 if IGST or exempt)
+    - sgst: Total SGST amount (0 if IGST or exempt)
+    - round_off: Round-off adjustment (can be negative, 0 if none)
+    - grand_total: Final payable invoice total
     """
     response = genai_client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=[
             types.Part.from_bytes(data=file_bytes, mime_type=mime_type),
-            prompt
+            prompt,
         ],
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -58,51 +349,86 @@ def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     )
     return json.loads(response.text)
 
-# --- Sidebar: License Key Verification ---
-st.sidebar.title("🔐 Client Login")
-license_key = st.sidebar.text_input("License Key daalein", value="DEMO-01").strip()
 
-client_doc = None
-if license_key:
-    client_doc = db["clients"].find_one({"license_key": license_key, "status": "active"})
+# --- Sidebar: Workspace Authentication ---
+with st.sidebar:
+    st.markdown('<div class="section-label">Workspace Access</div>', unsafe_allow_html=True)
+    license_key = st.text_input(
+        "License Key",
+        value="DEMO-01",
+        placeholder="Enter workspace key",
+        label_visibility="collapsed",
+    ).strip()
+
+    client_doc = None
+    if license_key:
+        client_doc = db["clients"].find_one({"license_key": license_key, "status": "active"})
+
+    if client_doc:
+        st.markdown(
+            f"""
+            <div class="ws-card">
+                <div class="ws-status"><span class="dot-live"></span> Connected</div>
+                <div class="ws-name">{client_doc.get('client_name', license_key)}</div>
+                <div class="tx-meta">Key: {license_key}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            """
+            <div class="ws-card" style="border-color: #fecaca; background: #fef2f2;">
+                <div style="color:#dc2626; font-size:0.8rem; font-weight:600;">Invalid or Inactive Key</div>
+                <div class="tx-meta" style="color:#991b1b;">Enter an active license key to continue.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+# --- Main Header ---
+st.markdown('<div class="app-pill">TallyPrime Cloud Bridge</div>', unsafe_allow_html=True)
+st.markdown('<h1 class="app-title">Purchase Voucher Ingestion</h1>', unsafe_allow_html=True)
+st.markdown(
+    '<p class="app-subtitle">Upload supplier invoices from any device. Verified entries are queued and posted automatically to your local TallyPrime ledger.</p>',
+    unsafe_allow_html=True,
+)
 
 if not client_doc:
-    st.title("🧾 TallyAI Cloud Sync")
-    st.error("Valid License Key daalein (Testing ke liye: DEMO-01)")
     st.stop()
 
-st.sidebar.success(f"Active: {client_doc.get('client_name', license_key)}")
 
-# --- Main UI ---
-st.title("🧾 AI Invoice to TallyPrime")
-st.caption("Kahin se bhi bill upload karein — office PC ke Tally mein apne aap sync hoga.")
-
+# --- Upload & Parse Section ---
 uploaded_file = st.file_uploader(
-    "Bill Upload karein (PDF, JPG, PNG)",
-    type=["pdf", "jpg", "jpeg", "png"]
+    "Upload Invoice (PDF, PNG, JPG)",
+    type=["pdf", "jpg", "jpeg", "png"],
+    label_visibility="collapsed",
 )
 
 if uploaded_file:
-    if st.button("✨ AI se Bill Scan Karein", type="primary", use_container_width=True):
-        with st.spinner("Gemini AI bill padh raha hai..."):
+    if st.button("Extract Invoice Fields", type="primary", use_container_width=True):
+        with st.spinner("Parsing document structure..."):
             try:
-                data = extract_invoice(uploaded_file.getvalue(), uploaded_file.type)
-                st.session_state["extracted_bill"] = data
+                st.session_state["extracted_bill"] = extract_invoice(
+                    uploaded_file.getvalue(), uploaded_file.type
+                )
             except Exception as e:
-                st.error(f"Scan error: {e}")
+                st.error(f"Extraction failed: {e}")
 
-# --- Review & Send to MongoDB Queue ---
+
+# --- Review & Commit Form ---
 if "extracted_bill" in st.session_state:
     bill = st.session_state["extracted_bill"]
-    st.subheader("📋 Details Verify Karein")
+    st.markdown('<div class="section-label" style="margin-top:1.5rem;">Verify Ledger Entry</div>', unsafe_allow_html=True)
 
     with st.form("verify_form"):
-        col1, col2 = st.columns(2)
-        supplier = col1.text_input("Supplier Name", value=bill["supplier_name"])
-        inv_no = col2.text_input("Invoice No", value=bill["invoice_no"])
-        
+        col1, col2 = st.columns([2, 1])
+        supplier = col1.text_input("Supplier Ledger Name", value=bill["supplier_name"])
+        inv_no = col2.text_input("Invoice Number", value=bill["invoice_no"])
+
         c1, c2, c3 = st.columns(3)
-        tally_date = c1.text_input("Tally Date (YYYYMMDD)", value="20260401")
+        tally_date = c1.text_input("Voucher Date (YYYYMMDD)", value=bill.get("invoice_date", "20260401"))
         taxable = c2.number_input("Taxable Value", value=float(bill["taxable_value"]), step=1.0)
         grand_total = c3.number_input("Grand Total", value=float(bill["grand_total"]), step=1.0)
 
@@ -111,36 +437,62 @@ if "extracted_bill" in st.session_state:
         sgst = g2.number_input("SGST", value=float(bill["sgst"]), step=1.0)
         round_off = g3.number_input("Round Off", value=float(bill["round_off"]), step=0.01)
 
-        submitted = st.form_submit_button("🚀 Send to Tally Queue", use_container_width=True)
+        submitted = st.form_submit_button("Commit to Sync Queue", type="primary", use_container_width=True)
         if submitted:
-            db["invoices"].insert_one({
-                "license_key": license_key,
-                "supplier_name": supplier.strip(),
-                "invoice_no": inv_no.strip(),
-                "tally_date": tally_date.strip(),
-                "taxable_value": taxable,
-                "cgst": cgst,
-                "sgst": sgst,
-                "round_off": round_off,
-                "grand_total": grand_total,
-                "status": "pending",
-                "created_at": datetime.utcnow()
-            })
+            db["invoices"].insert_one(
+                {
+                    "license_key": license_key,
+                    "supplier_name": supplier.strip(),
+                    "invoice_no": inv_no.strip(),
+                    "tally_date": tally_date.strip(),
+                    "taxable_value": taxable,
+                    "cgst": cgst,
+                    "sgst": sgst,
+                    "round_off": round_off,
+                    "grand_total": grand_total,
+                    "status": "pending",
+                    "created_at": datetime.now(timezone.utc),
+                }
+            )
             del st.session_state["extracted_bill"]
-            st.success("✅ Bill Tally Queue mein chala gaya! PC Connector ise abhi Tally mein daal dega.")
             st.rerun()
 
-# --- Live Sync Status ---
-st.divider()
-col_h, col_r = st.columns([4, 1])
-col_h.subheader("📡 Recent Bills Status")
-if col_r.button("🔄 Refresh"):
+
+# --- Sync Activity Feed ---
+st.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
+head_col, btn_col = st.columns([5, 1])
+head_col.markdown('<div class="section-label">Sync Activity</div>', unsafe_allow_html=True)
+if btn_col.button("Refresh", use_container_width=True):
     st.rerun()
 
-recent_bills = list(db["invoices"].find({"license_key": license_key}).sort("created_at", -1).limit(10))
+recent_bills = list(
+    db["invoices"].find({"license_key": license_key}).sort("created_at", -1).limit(10)
+)
+
 if recent_bills:
+    rows_html = ""
     for b in recent_bills:
-        badge = "✅ Synced to Tally" if b["status"] == "synced" else "⏳ Pending (Waiting for PC)"
-        st.write(f"**{b['supplier_name']}** | Bill: `{b['invoice_no']}` | ₹{b['grand_total']} — **{badge}**")
+        is_synced = b.get("status") == "synced"
+        badge_cls = "badge-synced" if is_synced else "badge-pending"
+        dot_cls = "dot-live" if is_synced else "dot-live dot-pulse"
+        status_text = "Synced" if is_synced else "Queued"
+        amount_fmt = f"₹{float(b.get('grand_total', 0)):,.2f}"
+
+        rows_html += f"""
+        <div class="tx-row">
+            <div>
+                <div class="tx-supplier">{b.get('supplier_name', 'Unknown')}</div>
+                <div class="tx-meta">INV #{b.get('invoice_no', '—')} · {b.get('tally_date', '')}</div>
+            </div>
+            <div class="tx-right">
+                <div class="tx-amount">{amount_fmt}</div>
+                <span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span>
+            </div>
+        </div>
+        """
+    st.markdown(rows_html, unsafe_allow_html=True)
 else:
-    st.info("Abhi tak koi bill upload nahi hua hai.")
+    st.markdown(
+        '<div class="tx-row"><div class="tx-meta">No vouchers queued yet. Upload an invoice above to begin.</div></div>',
+        unsafe_allow_html=True,
+    )
