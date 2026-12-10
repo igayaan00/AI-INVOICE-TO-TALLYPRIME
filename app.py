@@ -416,13 +416,20 @@ def exit_admin_mode():
 
 class InvoiceData(BaseModel):
     supplier_name: str
+    supplier_gstin: str
     invoice_no: str
     invoice_date: str
     taxable_value: float
     cgst: float
     sgst: float
+    igst: float
     round_off: float
     grand_total: float
+
+
+def clean_gstin(raw_gstin: str) -> str:
+    cleaned = re.sub(r"[^A-Z0-9]", "", str(raw_gstin or "").upper())
+    return cleaned if len(cleaned) == 15 else ""
 
 
 def generate_key(prefix: str = "TLY") -> str:
@@ -439,7 +446,6 @@ def format_tally_date(raw_date: str, edu_mode: bool) -> str:
         month = digits[4:6]
         if not ("01" <= month <= "12"):
             month = "04"
-        # Align inside active FY 2026-27 (Apr-Dec -> 2026, Jan-Mar -> 2027) on the 1st
         fy_year = "2026" if int(month) >= 4 else "2027"
         return f"{fy_year}{month}01"
     return digits
@@ -448,15 +454,17 @@ def format_tally_date(raw_date: str, edu_mode: bool) -> str:
 def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
     prompt = """
     Extract GST purchase invoice fields accurately so that:
-    taxable_value + cgst + sgst + round_off = grand_total.
+    taxable_value + cgst + sgst + igst + round_off = grand_total.
 
-    - supplier_name: Legal or trade name of the seller
+    - supplier_name: Legal or trade name of the seller / supplier (NOT the buyer)
+    - supplier_gstin: 15-character GSTIN of the seller / supplier (empty string "" if not present)
     - invoice_no: Invoice or bill reference number
     - invoice_date: Date in YYYYMMDD format (default to 20260401 if unclear)
     - taxable_value: Total taxable base amount before GST
     - cgst: Total CGST amount (0 if IGST or exempt)
     - sgst: Total SGST amount (0 if IGST or exempt)
-    - round_off: Combined adjustment for round-off, discounts (must be NEGATIVE, e.g. -100.0), or extra charges/freight (POSITIVE), so that taxable_value + cgst + sgst + round_off equals grand_total
+    - igst: Total IGST amount (0 if CGST/SGST or exempt)
+    - round_off: Combined adjustment for round-off, discounts (must be NEGATIVE, e.g. -100.0), or extra charges/freight (POSITIVE), so that taxable_value + cgst + sgst + igst + round_off equals grand_total
     - grand_total: Final payable invoice total
     """
     response = genai_client.models.generate_content(
@@ -472,20 +480,20 @@ def extract_invoice(file_bytes: bytes, mime_type: str) -> dict:
         ),
     )
     data = json.loads(response.text)
+    data["supplier_gstin"] = clean_gstin(data.get("supplier_gstin", ""))
 
     # --- Automatic Math Balancer (Discounts & Round-Off Fix) ---
     taxable = float(data.get("taxable_value", 0) or 0)
     cgst = float(data.get("cgst", 0) or 0)
     sgst = float(data.get("sgst", 0) or 0)
+    igst = float(data.get("igst", 0) or 0)
     round_off = float(data.get("round_off", 0) or 0)
     grand_total = float(data.get("grand_total", 0) or 0)
 
-    expected_total = round(taxable + cgst + sgst + round_off, 2)
+    expected_total = round(taxable + cgst + sgst + igst + round_off, 2)
     diff = round(grand_total - expected_total, 2)
 
-    # Auto-adjust negative discounts, minor round-offs (< Rs 5), or intra-state GST differences;
-    # leave pure positive differences on zero-CGST/SGST bills untouched so sync_agent posts them to IGST.
-    if diff != 0 and (diff < 0 or abs(diff) < 5.0 or (cgst > 0 or sgst > 0)):
+    if diff != 0:
         data["round_off"] = round(round_off + diff, 2)
 
     return data
@@ -713,33 +721,44 @@ if "extracted_bill" in st.session_state:
 
     default_date = format_tally_date(bill.get("invoice_date", "20260401"), edu_mode)
 
-    # Show extracted math balance status
     calc_sum = round(
-        float(bill["taxable_value"]) + float(bill["cgst"]) + float(bill["sgst"]) + float(bill["round_off"]),
+        float(bill["taxable_value"])
+        + float(bill["cgst"])
+        + float(bill["sgst"])
+        + float(bill.get("igst", 0))
+        + float(bill["round_off"]),
         2,
     )
     diff_val = round(float(bill["grand_total"]) - calc_sum, 2)
+    gst_status = f"GSTIN: {bill['supplier_gstin']}" if bill.get("supplier_gstin") else "Unregistered Supplier"
     if abs(diff_val) < 0.01:
-        st.caption(f"Ledger Balanced: Debit = Credit (₹{float(bill['grand_total']):,.2f})")
-    elif float(bill["cgst"]) == 0 and float(bill["sgst"]) == 0 and diff_val >= 1.0:
-        st.caption(f"IGST Detected: ₹{diff_val:,.2f} will automatically post to the IGST ledger.")
+        st.caption(f"Ledger Balanced: Debit = Credit (₹{float(bill['grand_total']):,.2f}) · {gst_status}")
     else:
         st.warning(f"Balance difference of ₹{diff_val:,.2f} detected — verify Round Off before committing.")
 
     with st.form("verify_form"):
         col1, col2 = st.columns([2, 1])
         supplier = col1.text_input("Supplier Ledger Name", value=bill["supplier_name"])
-        inv_no = col2.text_input("Invoice Number", value=bill["invoice_no"])
+        supplier_gstin = col2.text_input(
+            "Supplier GSTIN (Optional)",
+            value=bill.get("supplier_gstin", ""),
+            max_chars=15,
+            placeholder="15-digit GSTIN",
+        )
 
         c1, c2, c3 = st.columns(3)
-        tally_date = c1.text_input("Voucher Date (YYYYMMDD)", value=default_date)
-        taxable = c2.number_input("Taxable Value", value=float(bill["taxable_value"]), step=1.0)
-        grand_total = c3.number_input("Grand Total", value=float(bill["grand_total"]), step=1.0)
+        inv_no = c1.text_input("Invoice Number", value=bill["invoice_no"])
+        tally_date = c2.text_input("Voucher Date (YYYYMMDD)", value=default_date)
+        taxable = c3.number_input("Taxable Value", value=float(bill["taxable_value"]), step=1.0)
 
         g1, g2, g3 = st.columns(3)
         cgst = g1.number_input("CGST", value=float(bill["cgst"]), step=1.0)
         sgst = g2.number_input("SGST", value=float(bill["sgst"]), step=1.0)
-        round_off = g3.number_input("Round Off / Discount", value=float(bill["round_off"]), step=0.01)
+        igst = g3.number_input("IGST", value=float(bill.get("igst", 0.0)), step=1.0)
+
+        t1, t2 = st.columns(2)
+        round_off = t1.number_input("Round Off / Discount", value=float(bill["round_off"]), step=0.01)
+        grand_total = t2.number_input("Grand Total", value=float(bill["grand_total"]), step=1.0)
 
         allow_duplicate = st.checkbox("Allow duplicate invoice number if already queued/synced", value=False)
         submitted = st.form_submit_button("Commit to Sync Queue", type="primary", use_container_width=True)
@@ -747,10 +766,14 @@ if "extracted_bill" in st.session_state:
         if submitted:
             clean_supplier = supplier.strip()
             clean_inv = inv_no.strip()
+            raw_gstin = supplier_gstin.strip().upper()
+            valid_gstin = clean_gstin(raw_gstin)
             final_date = format_tally_date(tally_date, edu_mode)
 
             if not clean_supplier:
                 st.error("Supplier Ledger Name cannot be empty.")
+            elif raw_gstin and not valid_gstin:
+                st.error("Supplier GSTIN must be exactly 15 alphanumeric characters (or leave blank if unregistered).")
             elif grand_total <= 0:
                 st.error("Grand Total must be greater than zero.")
             else:
@@ -774,11 +797,13 @@ if "extracted_bill" in st.session_state:
                             "license_key": license_key,
                             "target_company": target_company,
                             "supplier_name": clean_supplier,
+                            "supplier_gstin": valid_gstin,
                             "invoice_no": clean_inv or "NA",
                             "tally_date": final_date,
                             "taxable_value": taxable,
                             "cgst": cgst,
                             "sgst": sgst,
+                            "igst": igst,
                             "round_off": round_off,
                             "grand_total": grand_total,
                             "status": "pending",
@@ -807,11 +832,12 @@ if recent_bills:
         status_text = "Synced" if is_synced else "Queued"
         amount_fmt = f"₹{float(b.get('grand_total', 0)):,.2f}"
         comp_tag = f" · {b['target_company']}" if b.get("target_company") else ""
+        gstin_tag = f" · {b['supplier_gstin']}" if b.get("supplier_gstin") else ""
 
         row_html = (
             f'<div class="tx-row">'
             f'<div><div class="tx-supplier">{b.get("supplier_name", "Unknown")}</div>'
-            f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}{comp_tag}</div></div>'
+            f'<div class="tx-meta">INV #{b.get("invoice_no", "—")} · {b.get("tally_date", "")}{gstin_tag}{comp_tag}</div></div>'
             f'<div class="tx-right"><div class="tx-amount">{amount_fmt}</div>'
             f'<span class="badge {badge_cls}"><span class="{dot_cls}"></span>{status_text}</span></div>'
             f'</div>'
